@@ -1,23 +1,45 @@
 # How to run MediQuick Pharmacy
 
-Step-by-step instructions to start the app on this Windows machine. Everything is already
-installed and the database is already seeded, so this is a start-up guide, not an
-installation guide. To rebuild the database from nothing, or to run the site under Apache
-instead, see [docs/setup.md](docs/setup.md).
+Step-by-step instructions to start the app. Everything the app needs is already installed
+where this project is set up, so this is a start-up guide, not an installation guide. To
+rebuild the database from nothing, or to run the site under Apache instead, see
+[docs/setup.md](docs/setup.md).
 
 You need two things running: **the database**, then **the web server**. In that order.
 
 ---
 
+## Paths used below
+
+Two paths change from machine to machine. Work out yours once and use them throughout:
+
+| Placeholder | What it is | Typical value |
+| --- | --- | --- |
+| `<XAMPP>` | Your XAMPP installation folder | `C:\xampp` |
+| `<PROJECT>` | The folder holding this file, `app\` and `public\` | wherever you cloned or copied the project |
+
+The commands below assume **your terminal is open in `<PROJECT>`**, so the project's own
+files are given as relative paths and only XAMPP's own tools need `<XAMPP>`. To get there:
+
+```
+cd <PROJECT>
+```
+
+If you add `<XAMPP>\php` to your `PATH`, you can type `php` instead of
+`<XAMPP>\php\php.exe` in every command below.
+
+---
+
 ## Before you start
 
-| Requirement | Where it is | Check |
-| --- | --- | --- |
-| PHP 8.2 | `C:\xampp\php\php.exe` | `C:\xampp\php\php.exe -v` prints `PHP 8.2.12` |
-| MariaDB | `C:\xampp\mysql\bin\mysqld.exe` | file exists |
-| Settings file | `D:\TC-Project\app\settings.php` | file exists (it is not in Git — copy `app\settings.example.php` and fill in the database password if it is missing) |
+| Requirement | Check |
+| --- | --- |
+| PHP 8.2, with `pdo_mysql` and `fileinfo` enabled | `<XAMPP>\php\php.exe -v` prints PHP 8.2 or newer |
+| MariaDB | `<XAMPP>\mysql\bin\mysqld.exe` exists |
+| Settings file | `app\settings.php` exists — it is not in Git, so if it is missing, copy `app\settings.example.php` to `app\settings.php` and fill in the database password |
 
-Open two terminals. Each server holds its window for as long as it runs.
+Open two terminals, both in `<PROJECT>`. Each server holds its window for as long as it
+runs.
 
 ---
 
@@ -26,15 +48,21 @@ Open two terminals. Each server holds its window for as long as it runs.
 In the first terminal:
 
 ```
-C:\xampp\mysql\bin\mysqld.exe --defaults-file=C:/xampp/mysql/bin/my.ini --port=3307
+<XAMPP>\mysql\bin\mysqld.exe --defaults-file=<XAMPP>/mysql/bin/my.ini --port=3307
 ```
 
-**Port 3307 is deliberate.** Port 3306 on this machine is held by a separate MySQL
-installation we do not own, so XAMPP's MariaDB runs on 3307 and `app\settings.php` points
-there. Do not drop the `--port=3307`.
+Note the forward slashes in `--defaults-file`: MariaDB wants them that way.
+
+**Why 3307?** On the machine this project was built on, port 3306 was held by a separate
+MySQL installation, so XAMPP's MariaDB was moved to 3307 and `app\settings.php` points
+there. Keep the two in step:
+
+- If you run the database on **3307**, leave `app\settings.php` alone.
+- If **3306** is free on your machine and you would rather use it, drop `--port=3307` from
+  the command above and set `'port' => 3306` in the `db` block of `app\settings.php`.
 
 Leave this window open. The server is ready when it stops printing and sits idle. To
-confirm it is listening:
+confirm it is listening, in your other terminal:
 
 ```
 netstat -ano | findstr ":3307"
@@ -47,7 +75,7 @@ You should see two `LISTENING` lines.
 In the second terminal:
 
 ```
-C:\xampp\php\php.exe -S 127.0.0.1:8000 -t D:\TC-Project\public D:\TC-Project\public\router.php
+<XAMPP>\php\php.exe -S 127.0.0.1:8000 -t public public/router.php
 ```
 
 Leave this window open too. It prints a line for every request, which is useful while
@@ -93,7 +121,7 @@ windows also works.
 ## Running the tests
 
 ```
-C:\xampp\php\php.exe D:\TC-Project\tests\run.php
+<XAMPP>\php\php.exe tests\run.php
 ```
 
 All 43 checks should pass. The tests need the database running (Step 1), but not the web
@@ -104,16 +132,14 @@ server.
 ## If something goes wrong
 
 **The page says it cannot connect to the database.**
-The database is not running, or it is not on 3307. Redo Step 1 and check the `netstat`
-output. Also confirm `app\settings.php` exists and its `db` block says `'port' => 3307`.
+The database is not running, or it is not on the port the app expects. Redo Step 1, check
+the `netstat` output, and confirm the `db` block in `app\settings.php` names the same port
+you started MariaDB on.
 
-**MariaDB exits with `Bind on TCP/IP port ... error: 10048`, mentioning 3306.**
-Something else holds the port. Make sure you passed `--port=3307`, and check nothing is
-already on 3307:
-
-```
-netstat -ano | findstr ":3307"
-```
+**MariaDB exits with `Bind on TCP/IP port ... error: 10048`.**
+Something else already holds that port. The message names it. Either start MariaDB on a
+free port and update `app\settings.php` to match, or stop whatever is using it — but check
+first that it is not a database service someone else depends on.
 
 **MariaDB exits with `InnoDB: The innodb_system data file 'ibdata1' must be writable`.**
 Another `mysqld` process has the data folder open. List them:
@@ -122,17 +148,17 @@ Another `mysqld` process has the data folder open. List them:
 powershell -Command "Get-Process mysqld | Select-Object Id"
 ```
 
-One of them is the separate MySQL service on port 3306 and must be left alone. If a stray
-XAMPP `mysqld` is listening on nothing, stop that one and retry Step 1. This happened on
-27 December 2026 and a clean retry fixed it.
+If one of them is a MySQL service you do not own, leave it alone. If a stray XAMPP
+`mysqld` is listening on nothing, stop that one and retry Step 1 — a clean retry usually
+fixes it.
 
 **Port 8000 is already in use.**
 Either the server is already running — just open the site — or pick another port, for
 example `-S 127.0.0.1:8080`, and open <http://127.0.0.1:8080>.
 
 **A page is blank or shows a 500.**
-Check the error log under `D:\TC-Project\storage\logs\`. The log is deliberately outside
-`public\`, so no visitor can read it.
+Check the error log in `storage\logs\`. The log is deliberately outside `public\`, so no
+visitor can read it.
 
 **Uploading a prescription fails.**
-`D:\TC-Project\storage\prescriptions\` must exist and be writable.
+`storage\prescriptions\` must exist and be writable.
