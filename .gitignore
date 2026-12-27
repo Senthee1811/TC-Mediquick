@@ -1,0 +1,6 @@
+app/settings.php
+storage/prescriptions/*
+storage/logs/*
+!storage/prescriptions/.gitkeep
+!storage/logs/.gitkeep
+*.log
